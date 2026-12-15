@@ -426,6 +426,52 @@ foo?.bar();
       `,
     },
     {
+      code: noFormat`
+declare const foo: { bar: () => void } | undefined;
+const a = 1
+if (foo) {
+  (foo).bar()
+}
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 2,
+          endLine: 6,
+          line: 4,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      options: [{ ignoreIfStatements: false }],
+      output: `
+declare const foo: { bar: () => void } | undefined;
+const a = 1
+;(foo)?.bar();
+      `,
+    },
+    {
+      code: noFormat`
+declare const foo: { bar: () => void } | undefined;
+declare const a: boolean;
+if (foo) (foo).bar()
+      `,
+      errors: [
+        {
+          column: 1,
+          endColumn: 21,
+          endLine: 4,
+          line: 4,
+          messageId: 'preferOptionalChain',
+        },
+      ],
+      options: [{ ignoreIfStatements: false }],
+      output: `
+declare const foo: { bar: () => void } | undefined;
+declare const a: boolean;
+(foo)?.bar()
+      `,
+    },
+    {
       code: `
 declare const foo: { bar: () => void } | undefined;
 declare const a: boolean;

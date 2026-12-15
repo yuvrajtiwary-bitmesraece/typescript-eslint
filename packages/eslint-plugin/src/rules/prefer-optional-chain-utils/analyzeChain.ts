@@ -492,6 +492,34 @@ function getOptionalLinkFixes(
 }
 
 /**
+ * Whether the statement before `node` in its block does not end with a
+ * semicolon, as `getWrappingFixer` checks before it adds one.
+ */
+function isMissingSemicolonBefore(
+  sourceCode: SourceCode,
+  node: TSESTree.IfStatement,
+): boolean {
+  const { parent } = node;
+  if (
+    parent.type !== AST_NODE_TYPES.Program &&
+    parent.type !== AST_NODE_TYPES.BlockStatement
+  ) {
+    return false;
+  }
+  const index = parent.body.indexOf(node);
+  if (index === 0) {
+    return false;
+  }
+  const previousStatement = parent.body[index - 1];
+  return !isSemicolonToken(
+    nullThrows(
+      sourceCode.getLastToken(previousStatement),
+      NullThrowsReasons.MissingToken('any token', previousStatement.type),
+    ),
+  );
+}
+
+/**
  * Fixes `if (foo) { foo.bar(); }` into `foo?.bar();` by deleting the `if`, its
  * test and the braces, and making links of the body optional. Comments are
  * left in place instead of being moved.
@@ -513,6 +541,14 @@ function getIfStatementFix(
       sourceCode.getFirstToken(node),
       NullThrowsReasons.MissingToken('if', node.type),
     );
+    // Without the `if`, a body that starts with `(`, `[` or `` ` `` would
+    // continue a statement above that does not end with a semicolon.
+    if (
+      /^[`([]/.test(sourceCode.getText(bodyStatement)) &&
+      isMissingSemicolonBefore(sourceCode, node)
+    ) {
+      fixes.push(fixer.insertTextBefore(ifToken, ';'));
+    }
     // `if`, `(`, the test, `)` and `{`, each with the whitespace after it
     for (const token of [
       ifToken,
